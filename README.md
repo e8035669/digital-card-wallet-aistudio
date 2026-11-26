@@ -8,8 +8,9 @@
 
 - 新增卡片：選擇卡片類型、命名，輸入或掃描條碼
   - 手動輸入
-  - 相機即時掃描
+  - 相機即時掃描（同一內容需連續讀到 3 次才採用，避免 Code 39 等無檢查碼條碼的誤讀）
   - 上傳圖片辨識條碼
+  - 已知卡片版式的類型會限定掃描格式與條碼長度（7-Eleven 只接受 Code 128；全家禮物卡只接受 Code 39，且兩組條碼皆須為 16 個字元）
   - 每組條碼會記錄條碼格式（Code 128、Code 39 等）：掃描時自動帶入偵測到的格式，手動輸入時預設為卡片類型的格式（全家禮物卡為 Code 39，其餘為 Code 128），也可手動切換
 - 卡片類型（見 [constants.ts](constants.ts)）：
 
@@ -36,7 +37,7 @@
 App.tsx                  畫面切換與卡片 CRUD（狀態來源）
 types.ts                 Card、CardType 型別
 constants.ts             各卡片類型的名稱、條碼數量、欄位標籤與預設條碼格式
-utils/barcodeFormat.ts   條碼格式清單、掃描格式對應、內容驗證
+utils/barcodeFormat.ts   條碼格式清單、掃描格式對應、內容與長度驗證
 hooks/useLocalStorage.ts localStorage 持久化 hook
 components/
   CardList.tsx           卡片列表 / 空狀態

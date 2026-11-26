@@ -22,8 +22,9 @@ pixi run npm install <pkg>   # 新增/更新依賴（會同步更新 package-loc
 
 - `App.tsx`：唯一的狀態來源。`view`（`list` / `add` / `detail`）切換畫面，卡片 CRUD 在此，資料以 `useLocalStorage('digital-wallet-cards')` 持久化。無路由。
 - `types.ts`：`Card`、`CardType`。`barcode2` 為 `string | null`（單條碼卡片為 null）。`barcode1Format` / `barcode2Format` 為選填的 `BarcodeFormat`（JsBarcode 格式名），缺少時一律視為 `CODE128`（舊資料相容），請用 `getCardBarcodeFormat` 讀取。
-- `constants.ts`：`CARD_TYPE_CONFIG`，定義各卡片類型的名稱、條碼數量、欄位標籤與 `defaultFormat`（手動輸入時的預設條碼格式）。
-- `utils/barcodeFormat.ts`：支援的條碼格式、html5-qrcode `formatName` → JsBarcode 格式的對應（`fromScanResult`）、`canEncode` 內容驗證。
+- `constants.ts`：`CARD_TYPE_CONFIG`，定義各卡片類型的名稱、條碼數量、欄位標籤與 `defaultFormat`（手動輸入時的預設條碼格式），以及選填的 `scanFormats`（掃描時只接受的格式）與 `barcodeLengths`（各條碼的固定字元數，掃描、上傳圖片與儲存時都會檢查）。
+- `utils/barcodeFormat.ts`：支援的條碼格式、html5-qrcode `formatName` → JsBarcode 格式的對應（`fromScanResult`）、`canEncode` 內容驗證、`getBarcodeLengthError` 長度驗證、`toScannerFormats`（轉成 html5-qrcode 的 `formatsToSupport`）。
+- `components/Scanner.tsx`：相機掃描需同一內容累計讀到 `REQUIRED_MATCHES`（3）次才回傳，並可傳入 `formats` / `isValid` 過濾。
 - `components/`：`CardList`、`AddCard`、`Scanner`（相機）、`CardDetail`、`Barcode`、`Settings`（備份與還原）、`icons/`。`Settings` 由 `CardList` 標題列的齒輪按鈕進入（`view === 'settings'`）。
 - `utils/backup.ts`：備份檔（JSON，含 `app` / `version` / `exportedAt` / `cards`）的匯出、驗證解析與合併邏輯。修改 `Card` 結構時需同步調整 `normalizeCard`，必要時提升 `BACKUP_VERSION`。
 - `hooks/useLocalStorage.ts`：localStorage 同步 hook。

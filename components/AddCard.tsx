@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { BarcodeFormat, Card, CardType } from '../types';
 import { CARD_TYPE_CONFIG } from '../constants';
-import { canEncode, fromScanResult, getBarcodeFormatLabel } from '../utils/barcodeFormat';
+import { canEncode, fromScanResult, getBarcodeFormatLabel, getBarcodeLengthError, toScannerFormats } from '../utils/barcodeFormat';
 import Scanner from './Scanner';
 import BarcodeFormatSelect from './BarcodeFormatSelect';
 
 declare var Html5Qrcode: any;
+
+const FILE_SCANNER_ELEMENT_ID = 'html5-qrcode-file-scanner';
 
 interface AddCardProps {
   onSave: (card: Omit<Card, 'id' | 'createdAt'>) => void;
@@ -25,24 +27,18 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
   const [showScanOptions, setShowScanOptions] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const html5QrCodeRef = useRef<any>(null);
 
   useEffect(() => {
-    const dummyElementId = 'html5-qrcode-file-scanner';
-    let dummyElement = document.getElementById(dummyElementId);
-    if (!dummyElement) {
-        dummyElement = document.createElement('div');
-        dummyElement.id = dummyElementId;
-        dummyElement.style.display = 'none';
-        document.body.appendChild(dummyElement);
-    }
-    
-    if (!html5QrCodeRef.current) {
-        html5QrCodeRef.current = new Html5Qrcode(dummyElementId);
+    if (!document.getElementById(FILE_SCANNER_ELEMENT_ID)) {
+      const dummyElement = document.createElement('div');
+      dummyElement.id = FILE_SCANNER_ELEMENT_ID;
+      dummyElement.style.display = 'none';
+      document.body.appendChild(dummyElement);
     }
   }, []);
 
   const cardConfig = CARD_TYPE_CONFIG[cardType];
+  const scanIndex = activeScanTarget === 'barcode2' ? 1 : 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +47,12 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
       return;
     }
     const hasBarcode2 = cardConfig.barcodeCount > 1;
+    const lengthError =
+      getBarcodeLengthError(cardType, 0, barcode1) ?? (hasBarcode2 ? getBarcodeLengthError(cardType, 1, barcode2) : null);
+    if (lengthError) {
+      alert(lengthError);
+      return;
+    }
     const invalid = [
       { label: cardConfig.barcodeLabels[0], value: barcode1, format: format1 },
       ...(hasBarcode2 ? [{ label: cardConfig.barcodeLabels[1], value: barcode2, format: format2 }] : []),
@@ -99,14 +101,25 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
     setShowScanOptions(false);
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
+      // A fresh instance per scan so formatsToSupport follows the current card type.
+      const config: Record<string, unknown> = { verbose: false };
+      if (cardConfig.scanFormats) config.formatsToSupport = toScannerFormats(cardConfig.scanFormats);
+      const fileScanner = new Html5Qrcode(FILE_SCANNER_ELEMENT_ID, config);
       try {
-        const result = await html5QrCodeRef.current.scanFileV2(file, false);
+        const result = await fileScanner.scanFileV2(file, false);
+        const lengthError = getBarcodeLengthError(cardType, scanIndex, result.decodedText);
+        if (lengthError) {
+          alert(`讀取到「${result.decodedText}」，但${lengthError}請換一張更清晰的圖片，或改用相機掃描。`);
+          setActiveScanTarget(null);
+          return;
+        }
         handleScanSuccess(result.decodedText, fromScanResult(result));
       } catch (err) {
         console.error('Error scanning file:', err);
         alert('在所選圖片中找不到條碼，請換一張圖片再試一次。');
         setActiveScanTarget(null);
       } finally {
+        try { fileScanner.clear(); } catch { /* nothing rendered */ }
         if (fileInputRef.current) {
           fileInputRef.current.value = '';
         }
@@ -159,6 +172,8 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
       {isCameraOpen && activeScanTarget && (
         <Scanner
           onScanSuccess={handleScanSuccess}
+          formats={cardConfig.scanFormats}
+          isValid={text => getBarcodeLengthError(cardType, scanIndex, text) === null}
           onClose={() => {
             setIsCameraOpen(false);
             setActiveScanTarget(null);

@@ -1,6 +1,8 @@
-import { BarcodeFormat, Card } from '../types';
+import { BarcodeFormat, Card, CardType } from '../types';
+import { CARD_TYPE_CONFIG } from '../constants';
 
 declare var JsBarcode: any;
+declare var Html5QrcodeSupportedFormats: Record<string, number>;
 
 export const LEGACY_BARCODE_FORMAT: BarcodeFormat = 'CODE128';
 
@@ -33,6 +35,18 @@ const SCANNED_FORMAT_MAP: Record<string, BarcodeFormat> = {
   UPC_A: 'UPC',
   ITF: 'ITF',
   CODABAR: 'codabar',
+};
+
+export const toScannerFormats = (formats: BarcodeFormat[]): number[] =>
+  Object.entries(SCANNED_FORMAT_MAP)
+    .filter(([, format]) => formats.includes(format))
+    .map(([name]) => Html5QrcodeSupportedFormats[name]);
+
+// Returns null when the value matches the card type's expected barcode length.
+export const getBarcodeLengthError = (type: CardType, index: 0 | 1, value: string): string | null => {
+  const expected = CARD_TYPE_CONFIG[type].barcodeLengths?.[index];
+  if (expected === undefined || value.length === expected) return null;
+  return `「${CARD_TYPE_CONFIG[type].barcodeLabels[index]}」應為 ${expected} 個字元，目前為 ${value.length} 個。`;
 };
 
 export const fromScanResult = (decodedResult: any): BarcodeFormat | null => {
