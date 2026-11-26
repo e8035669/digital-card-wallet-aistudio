@@ -40,6 +40,10 @@ function App() {
     setSelectedCardId(null);
   }
 
+  const handleUpdateCard = (updated: Card) => {
+    setCards(cards.map(card => (card.id === updated.id ? updated : card)));
+  };
+
   const handleOpenSettings = () => {
     setView('settings');
   };
@@ -66,7 +70,7 @@ function App() {
     if (view === 'detail' && selectedCardId) {
       const selectedCard = cards.find(card => card.id === selectedCardId);
       if (selectedCard) {
-        return <CardDetail card={selectedCard} onBack={handleBack} onDelete={handleDeleteCard} />;
+        return <CardDetail card={selectedCard} onBack={handleBack} onDelete={handleDeleteCard} onUpdate={handleUpdateCard} />;
       }
     }
     return <CardList cards={sortedCards} onAddCard={handleAddCard} onSelectCard={handleSelectCard} onOpenSettings={handleOpenSettings} />;

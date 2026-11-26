@@ -1,4 +1,5 @@
 import { Card, CardType } from '../types';
+import { isBarcodeFormat } from './barcodeFormat';
 
 export const BACKUP_APP_ID = 'digital-card-wallet';
 export const BACKUP_VERSION = 1;
@@ -54,7 +55,10 @@ const normalizeCard = (raw: unknown): Card | null => {
     typeof c.createdAt === 'string' && !Number.isNaN(new Date(c.createdAt).getTime())
       ? c.createdAt
       : new Date().toISOString();
-  return { id: c.id, name: c.name, type: c.type as CardType, barcode1: c.barcode1, barcode2, createdAt };
+  const card: Card = { id: c.id, name: c.name, type: c.type as CardType, barcode1: c.barcode1, barcode2, createdAt };
+  if (isBarcodeFormat(c.barcode1Format)) card.barcode1Format = c.barcode1Format;
+  if (barcode2 && isBarcodeFormat(c.barcode2Format)) card.barcode2Format = c.barcode2Format;
+  return card;
 };
 
 // 接受備份物件或純卡片陣列；無法辨識時丟出錯誤。

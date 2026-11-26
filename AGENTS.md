@@ -21,8 +21,9 @@ pixi run npm install <pkg>   # 新增/更新依賴（會同步更新 package-loc
 ## 架構
 
 - `App.tsx`：唯一的狀態來源。`view`（`list` / `add` / `detail`）切換畫面，卡片 CRUD 在此，資料以 `useLocalStorage('digital-wallet-cards')` 持久化。無路由。
-- `types.ts`：`Card`、`CardType`。`barcode2` 為 `string | null`（單條碼卡片為 null）。
-- `constants.ts`：`CARD_TYPE_CONFIG`，定義各卡片類型的名稱、條碼數量、欄位標籤。
+- `types.ts`：`Card`、`CardType`。`barcode2` 為 `string | null`（單條碼卡片為 null）。`barcode1Format` / `barcode2Format` 為選填的 `BarcodeFormat`（JsBarcode 格式名），缺少時一律視為 `CODE128`（舊資料相容），請用 `getCardBarcodeFormat` 讀取。
+- `constants.ts`：`CARD_TYPE_CONFIG`，定義各卡片類型的名稱、條碼數量、欄位標籤與 `defaultFormat`（手動輸入時的預設條碼格式）。
+- `utils/barcodeFormat.ts`：支援的條碼格式、html5-qrcode `formatName` → JsBarcode 格式的對應（`fromScanResult`）、`canEncode` 內容驗證。
 - `components/`：`CardList`、`AddCard`、`Scanner`（相機）、`CardDetail`、`Barcode`、`Settings`（備份與還原）、`icons/`。`Settings` 由 `CardList` 標題列的齒輪按鈕進入（`view === 'settings'`）。
 - `utils/backup.ts`：備份檔（JSON，含 `app` / `version` / `exportedAt` / `cards`）的匯出、驗證解析與合併邏輯。修改 `Card` 結構時需同步調整 `normalizeCard`，必要時提升 `BACKUP_VERSION`。
 - `hooks/useLocalStorage.ts`：localStorage 同步 hook。
@@ -30,7 +31,7 @@ pixi run npm install <pkg>   # 新增/更新依賴（會同步更新 package-loc
 ## 慣例與注意事項
 
 - 新增卡片類型：在 `types.ts` 的 `CardType` 加成員，並在 `constants.ts` 的 `CARD_TYPE_CONFIG` 補設定（`Record<CardType, …>` 會強制補齊）。條碼數量大於 1 的邏輯由 `barcodeCount` 驅動，不要在元件中硬編碼類型。
-- 條碼以 JsBarcode 繪製 CODE128（`components/Barcode.tsx`），掃描用 html5-qrcode。兩者由 `index.html` 以 CDN `<script>` 載入，程式中以 `declare var JsBarcode` / `declare var Html5Qrcode` 使用全域變數，不是 npm 套件。
+- 條碼以 JsBarcode 依卡片記錄的格式繪製（`components/Barcode.tsx`，內容無法以該格式編碼時退回 CODE128 並顯示提示），掃描用 html5-qrcode。兩者由 `index.html` 以 CDN `<script>` 載入，程式中以 `declare var JsBarcode` / `declare var Html5Qrcode` 使用全域變數，不是 npm 套件。
 - Tailwind 同樣由 CDN 載入（`index.html`），沒有 Tailwind 設定檔；直接在 `className` 使用 utility class。
 - `useLocalStorage` 的 setter 目前只接受值（型別為 `(value: T) => void`），元件以 `setCards([...cards, x])` 方式更新。
 - 已存入 localStorage 的 `Card` 結構與 `CardType` 字串值（`SEVEN_ELEVEN` 等）是使用者資料格式，修改或重新命名時需考慮向下相容或提供遷移。

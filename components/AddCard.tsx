@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Card, CardType } from '../types';
+import { BarcodeFormat, Card, CardType } from '../types';
 import { CARD_TYPE_CONFIG } from '../constants';
+import { canEncode, fromScanResult, getBarcodeFormatLabel } from '../utils/barcodeFormat';
 import Scanner from './Scanner';
+import BarcodeFormatSelect from './BarcodeFormatSelect';
 
 declare var Html5Qrcode: any;
 
@@ -15,6 +17,8 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
   const [cardType, setCardType] = useState<CardType>(CardType.SevenEleven);
   const [barcode1, setBarcode1] = useState('');
   const [barcode2, setBarcode2] = useState('');
+  const [format1, setFormat1] = useState<BarcodeFormat>(CARD_TYPE_CONFIG[CardType.SevenEleven].defaultFormat);
+  const [format2, setFormat2] = useState<BarcodeFormat>(CARD_TYPE_CONFIG[CardType.SevenEleven].defaultFormat);
   
   const [activeScanTarget, setActiveScanTarget] = useState<null | 'barcode1' | 'barcode2'>(null);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
@@ -46,12 +50,31 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
       alert('請填寫所有欄位。');
       return;
     }
+    const hasBarcode2 = cardConfig.barcodeCount > 1;
+    const invalid = [
+      { label: cardConfig.barcodeLabels[0], value: barcode1, format: format1 },
+      ...(hasBarcode2 ? [{ label: cardConfig.barcodeLabels[1], value: barcode2, format: format2 }] : []),
+    ].find(b => !canEncode(b.value, b.format));
+    if (invalid) {
+      alert(`「${invalid.label}」的內容不符合 ${getBarcodeFormatLabel(invalid.format)} 格式，請確認條碼內容或改選其他格式。`);
+      return;
+    }
     onSave({
       name,
       type: cardType,
       barcode1,
-      barcode2: cardConfig.barcodeCount > 1 ? barcode2 : null,
+      barcode2: hasBarcode2 ? barcode2 : null,
+      barcode1Format: format1,
+      ...(hasBarcode2 ? { barcode2Format: format2 } : {}),
     });
+  };
+
+  const handleCardTypeChange = (type: CardType) => {
+    setCardType(type);
+    // Keep formats detected from scans; only fields still empty follow the new type's default.
+    const { defaultFormat } = CARD_TYPE_CONFIG[type];
+    if (!barcode1) setFormat1(defaultFormat);
+    if (!barcode2) setFormat2(defaultFormat);
   };
 
   const handleScanRequest = (target: 'barcode1' | 'barcode2') => {
@@ -59,11 +82,13 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
     setShowScanOptions(true);
   };
   
-  const handleScanSuccess = (decodedText: string) => {
+  const handleScanSuccess = (decodedText: string, format: BarcodeFormat | null) => {
     if (activeScanTarget === 'barcode1') {
       setBarcode1(decodedText);
+      if (format) setFormat1(format);
     } else if (activeScanTarget === 'barcode2') {
       setBarcode2(decodedText);
+      if (format) setFormat2(format);
     }
     setIsCameraOpen(false);
     setShowScanOptions(false);
@@ -75,8 +100,8 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
       try {
-        const decodedText = await html5QrCodeRef.current.scanFile(file, false);
-        handleScanSuccess(decodedText);
+        const result = await html5QrCodeRef.current.scanFileV2(file, false);
+        handleScanSuccess(result.decodedText, fromScanResult(result));
       } catch (err) {
         console.error('Error scanning file:', err);
         alert('在所選圖片中找不到條碼，請換一張圖片再試一次。');
@@ -164,7 +189,7 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
             <select
               id="card-type"
               value={cardType}
-              onChange={(e) => setCardType(e.target.value as CardType)}
+              onChange={(e) => handleCardTypeChange(e.target.value as CardType)}
               className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-600 bg-gray-800 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md"
             >
               {Object.entries(CARD_TYPE_CONFIG).map(([key, { name }]) => (
@@ -209,6 +234,7 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
                 掃描
               </button>
             </div>
+            <BarcodeFormatSelect id="barcode1-format" value={format1} onChange={setFormat1} />
           </div>
           
           {/* Barcode 2 */}
@@ -234,6 +260,7 @@ const AddCard: React.FC<AddCardProps> = ({ onSave, onCancel }) => {
                   掃描
                 </button>
               </div>
+              <BarcodeFormatSelect id="barcode2-format" value={format2} onChange={setFormat2} />
             </div>
           )}
 

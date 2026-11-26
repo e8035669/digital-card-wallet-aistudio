@@ -1,10 +1,12 @@
 
 import React, { useEffect, useRef } from 'react';
+import { BarcodeFormat } from '../types';
+import { fromScanResult } from '../utils/barcodeFormat';
 
 declare var Html5Qrcode: any;
 
 interface ScannerProps {
-  onScanSuccess: (decodedText: string) => void;
+  onScanSuccess: (decodedText: string, format: BarcodeFormat | null) => void;
   onClose: () => void;
 }
 
@@ -41,10 +43,10 @@ const Scanner: React.FC<ScannerProps> = ({ onScanSuccess, onClose }) => {
             return { width, height };
           },
         },
-        (decodedText: string) => {
+        (decodedText: string, decodedResult: unknown) => {
           if (cancelled) return;
           cancelled = true;
-          onScanSuccess(decodedText);
+          onScanSuccess(decodedText, fromScanResult(decodedResult));
           stopScanner();
         },
         () => {}
